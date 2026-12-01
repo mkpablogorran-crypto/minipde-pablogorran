@@ -89,9 +89,9 @@ def du_mms(x):
 
 def q_mms(x):
     sech2 = 1.0 / np.cosh(10.0 * (x - 0.5)) ** 2
-    return -15.0 * np.pi * sech2 * np.cos(3.0 * np.pi * x / 4.0) + (
-        9.0 * np.pi**2 / 8.0
-    ) * k_mms(x) * np.sin(3.0 * np.pi * x / 4.0)
+    return -15.0 * np.pi * sech2 * np.cos(3.0 * np.pi * x / 4.0) + (9.0 * np.pi**2 / 8.0) * k_mms(
+        x
+    ) * np.sin(3.0 * np.pi * x / 4.0)
 
 
 UINF_MMS = u_mms(1.0) + k_mms(1.0) * du_mms(1.0) / H_MMS
@@ -161,6 +161,34 @@ def verification():
         [d, "{:.5f}".format, e, e, f3, f3, e, e],
     )
 
+    # Figura principal: solución numérica frente a la manufacturada y error
+
+    x_fine = np.linspace(0.0, 1.0, 400)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.0, 4.0))
+    ax1.plot(x_fine, u_mms(x_fine), "k-", lw=1.5, label="manufacturada")
+    x = uniform_grid(0.0, 1.0, 11)
+    r = solve_diffusion(x, k_mms, q_mms, Dirichlet(1.0), Robin(H_MMS, UINF_MMS))
+    ax1.plot(x, r.u, "o", ms=6, mfc="none", color="#d62728", label="numérica, N = 11")
+    ax1.set_xlabel("x (adimensional)")
+    ax1.set_ylabel("u (adimensional)")
+    ax1.set_title("Solución")
+    ax1.grid(alpha=0.3)
+    ax1.legend()
+    for n in (21, 41, 81):
+        x = uniform_grid(0.0, 1.0, n)
+        r = solve_diffusion(x, k_mms, q_mms, Dirichlet(1.0), Robin(H_MMS, UINF_MMS))
+        # el nodo 0 (Dirichlet) tiene error nulo y no cabe en escala log
+        ax2.plot(x[1:], np.abs(r.u - u_mms(x))[1:], ".-", label=f"N = {n}")
+    ax2.set_yscale("log")
+    ax2.set_xlabel("x (adimensional)")
+    ax2.set_ylabel(r"$|u_h - u|$")
+    ax2.set_title("Error puntual (÷4 al duplicar N)")
+    ax2.grid(alpha=0.3, which="both")
+    ax2.legend()
+    fig.tight_layout()
+    fig.savefig(OUT / "solucion_mms.png", dpi=200)
+    plt.close(fig)
+
     fig, ax = plt.subplots(figsize=(6.4, 4.6))
     hs_a = np.array(hs)
     ax.loglog(hs_a, einf, "o-", label=r"error $L^\infty$")
@@ -192,9 +220,7 @@ def physical_case(n=161):
     t_edges = np.interp(EDGES, r.x, r.u)
     rows = []
     for j, (name, t, k) in enumerate(LAYERS):
-        rows.append(
-            (name, t / MM, k, t_edges[j], t_edges[j + 1], t_edges[j + 1] - t_edges[j])
-        )
+        rows.append((name, t / MM, k, t_edges[j], t_edges[j + 1], t_edges[j + 1] - t_edges[j]))
     save_table(
         "tabla_capas",
         ["capa", "espesor_mm", "k", "T_inicio_C", "T_fin_C", "salto_K"],
@@ -249,9 +275,7 @@ def physical_case(n=161):
                 ha="center",
             )
         else:  # capas finas: etiqueta a la izquierda del borde derecho
-            ax.text(
-                L_TOTAL / MM - 0.03, U0 + 4 + 10 * (j - 2), name, fontsize=8, ha="right"
-            )
+            ax.text(L_TOTAL / MM - 0.03, U0 + 4 + 10 * (j - 2), name, fontsize=8, ha="right")
     ax.plot(x_mm, r.u, color="#06222e", lw=2)
     ax.plot(x_mm[-1], tj, "o", color="#ff2e7e")
     ax.annotate(
@@ -279,10 +303,7 @@ def interface_study():
     print("=== 3. Conductividad en las interfaces ===")
     ns = [21, 41, 81, 161, 321, 641]
     tj = {m: [solve_radar(n, k_method=m).u[-1] for n in ns] for m in K_METHODS}
-    rows = [
-        (n, L_TOTAL / (n - 1) / MM, *(tj[m][i] for m in K_METHODS))
-        for i, n in enumerate(ns)
-    ]
+    rows = [(n, L_TOTAL / (n - 1) / MM, *(tj[m][i] for m in K_METHODS)) for i, n in enumerate(ns)]
     save_table(
         "tabla_medias_k",
         ["N", "dx_mm", *(f"Tj_{m}" for m in K_METHODS)],
